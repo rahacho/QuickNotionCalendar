@@ -43,6 +43,7 @@ export const MultiDayBar = memo(function MultiDayBar({ bar, segment, compact, wr
   const { setNodeRef, attributes, listeners, style } = useBarDraggable(occ, segment);
   // Every segment of the dragged task turns into the faded ghost, not only the one that was grabbed.
   const ghost = useStore((s) => s.ui.dragging !== null && s.ui.dragging.occKey === occ.key);
+  const selected = useStore((s) => s.ui.selection.has(occ.key));
   const resizing = useIsResizing(occ.key);
 
   const slotStyle = useMemo<CSSProperties>(
@@ -93,7 +94,8 @@ export const MultiDayBar = memo(function MultiDayBar({ bar, segment, compact, wr
       dragging={ghost}
       data-testid="bar"
       data-roving-day={firstDay}
-      className={cx(styles.bar, resizing && styles.barResizing)}
+      className={cx(styles.bar, resizing && styles.barResizing, selected && styles.selected)}
+      data-selected={selected ? 'true' : undefined}
       style={style}
       {...attributes}
       tabIndex={tabbable ? 0 : -1}

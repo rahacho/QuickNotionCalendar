@@ -25,7 +25,7 @@ import { addDays, diffDays } from '@shared/dates';
 import { refOf, isOverdue } from '@shared/occurrences';
 import { formatDateLong } from '@shared/format';
 import { useStore } from '@/store/store';
-import { goNext, goPrev, moveOccurrence, setDragging, setDrawer } from '@/store/actions';
+import { batchShift, batchToInbox, goNext, goPrev, moveOccurrence, setDragging, setDrawer } from '@/store/actions';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { TaskCard } from '@/components/card/TaskCard';
 import { cx } from '@/lib/cx';
@@ -434,7 +434,15 @@ export function DndProvider(props: { children: ReactNode }) {
       finish(active.input, dropped);
       if (!res || res.noop) return;
       const ref = refOf(active.occ);
-      if (res.hit.kind === 'inbox') {
+      // Dragging one of several selected cards takes the whole selection along, by the same number of
+      // days. (A drop on its own day only reorders that card.)
+      const { selection } = useStore.getState().ui;
+      const together = active.source === 'calendar' && selection.size > 1 && selection.has(active.occ.key);
+      if (together && res.hit.kind === 'inbox') {
+        batchToInbox(selection);
+      } else if (together && res.targetDate && active.occ.date && res.targetDate !== active.occ.date) {
+        batchShift(selection, diffDays(res.targetDate, active.occ.date));
+      } else if (res.hit.kind === 'inbox') {
         // Repeating occurrences are refused by the action itself (it shows the explanatory toast).
         moveOccurrence(ref, null, res.pos);
       } else if (res.targetDate) {
@@ -476,6 +484,9 @@ export function DndProvider(props: { children: ReactNode }) {
 function OverlayCard({ active, today, refused }: { active: ActiveDrag; today: ISODate; refused: boolean }) {
   const occ: Occurrence = active.occ;
   const overdue = isOverdue(occ, today);
+  // One of several selected cards: the whole selection travels with it.
+  const together = useStore((s) => (active.source === 'calendar' && s.ui.selection.has(occ.key) ? s.ui.selection.size : 1));
+  const badge = together > 1 ? <span className={styles.count}>{together}</span> : null;
   if (active.look === 'bar') {
     return (
       <TaskCard
@@ -486,7 +497,9 @@ function OverlayCard({ active, today, refused }: { active: ActiveDrag; today: IS
         overdue={overdue}
         className={cx(styles.overlayBar, refused && styles.refused)}
         aria-hidden="true"
-      />
+      >
+        {badge}
+      </TaskCard>
     );
   }
   return (
@@ -497,7 +510,9 @@ function OverlayCard({ active, today, refused }: { active: ActiveDrag; today: IS
       overdue={overdue}
       className={cx(styles.overlayCard, refused && styles.refused)}
       aria-hidden="true"
-    />
+    >
+      {badge}
+    </TaskCard>
   );
 }
 

@@ -3,6 +3,8 @@ import { MotionConfig } from 'motion/react';
 import { CloudOff } from 'lucide-react';
 import { useStore } from '@/store/store';
 import {
+  batchDelete,
+  clearSelection,
   closeComposer,
   closePeek,
   goNext,
@@ -275,6 +277,11 @@ function useGlobalHotkeys() {
     if (!s.tasksLoaded || (s.mode === 'firebase' && !s.user)) return true; // loading / signed out
     return hasOpenLayers() || ui.peek !== null || ui.settingsOpen || ui.dragging !== null;
   };
+  const deleteSelection = (e: KeyboardEvent) => {
+    const { selection } = useStore.getState().ui;
+    if (blocked() || e.repeat || selection.size === 0) return false;
+    batchDelete(selection);
+  };
   useHotkeys({
     t: () => (blocked() ? false : goToday()),
     ArrowLeft: () => (blocked() ? false : goPrev()),
@@ -303,6 +310,8 @@ function useGlobalHotkeys() {
       if (s.ui.dragging !== null || !s.tasksLoaded || (s.mode === 'firebase' && !s.user)) return false;
       redo();
     },
+    Backspace: deleteSelection,
+    Delete: deleteSelection,
     // Overlays built on Modal/Sheet/Popover/Drawer consume Escape themselves (lib/layers); this is the
     // fallback for store-level UI that isn't a layer.
     Escape: () => {
@@ -311,6 +320,7 @@ function useGlobalHotkeys() {
       if (ui.peek) closePeek();
       else if (ui.settingsOpen) setSettingsOpen(false);
       else if (ui.composer) closeComposer();
+      else if (ui.selection.size > 0) clearSelection();
       else if (ui.drawerOpen) setDrawer(false);
       else if (ui.sheet !== 'collapsed' && computeLayoutMode() === 'phone') setSheet('collapsed');
       else return false;

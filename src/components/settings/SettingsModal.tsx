@@ -414,6 +414,8 @@ const SHORTCUTS: Array<[label: string, keys: ReactNode]> = [
   ['New task in Inbox', <Kbd key="n">N</Kbd>],
   ['Show / hide Tasks list', <Kbd key="[">[</Kbd>],
   ['Show / hide Inbox', <Kbd key="]">]</Kbd>],
+  ['Select several tasks', <Kbd key="sel">{platform.isMac ? '⌘' : 'Ctrl'} click / drag</Kbd>],
+  ['Delete selected', <Kbd key="del" combo="Backspace" />],
   ['Undo', <Kbd key="z" combo="mod+z" />],
   ['Redo', <Kbd key="sz" combo="mod+shift+z" />],
   ['Close', <Kbd key="esc">Esc</Kbd>],

@@ -480,6 +480,10 @@ completion: opacity→0 + scale .96 (160ms). Nothing bounces except the checkbox
   list row → day / Inbox. Multi-day bar drag keeps its length; desktop bar/card edges have 6px resize handles (ew-resize) to change
   start/end (snap per day; live preview). Phone: when a drag starts the Inbox sheet slides fully down and a bottom pill drop zone
   "Move to Inbox" rises; drawer closes. Recurring occurrences can't be dropped in Inbox (zone shows not-allowed).
+- **Multi-select** (mouse): ⌘-click (Ctrl off the Mac) toggles calendar cards/bars, ⌘-drag draws a rectangle that adds every card it
+  touches. A bottom toolbar edits them together: Move (±1 day / week, or a date), Time, To Inbox, Done, Delete (also ⌫). Dragging one
+  selected card moves all by the same days. Each is ONE write + ONE undo; repeats change only on the selected occurrences. Esc, a plain
+  click on the calendar or ✕ ends it.
 - **Complete**: list checkbox → local check animation (fill + strikethrough) → after 350ms `setDone` → row collapses, calendar
   card fades out, toast "Task completed · Undo". Uncheck in Completed restores. Peek Done checkbox does the same (peek stays open).
 - **Overdue**: red-tinted cards; Overdue group with "Move all to today" (one undo).

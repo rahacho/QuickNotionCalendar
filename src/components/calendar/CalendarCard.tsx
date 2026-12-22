@@ -2,6 +2,8 @@ import { memo, useCallback, useMemo, type KeyboardEvent } from 'react';
 import type { Occurrence } from '@shared/types';
 import { TaskCard } from '@/components/card/TaskCard';
 import { useSortableTask } from '@/dnd';
+import { useStore } from '@/store/store';
+import styles from './Calendar.module.css';
 import { cardKeyDown, openCard } from './cardEvents';
 import { ResizeHandles } from './ResizeHandles';
 
@@ -19,6 +21,8 @@ export interface CalendarCardProps {
 /** A single-day task card inside a day cell: sortable, opens the peek, resizable on desktop. */
 export const CalendarCard = memo(function CalendarCard({ occ, containerId, overdue, compact, resizable, tabbable }: CalendarCardProps) {
   const { setNodeRef, attributes, listeners, style, isDragging } = useSortableTask({ occ, source: 'calendar', containerId });
+
+  const selected = useStore((s) => s.ui.selection.has(occ.key));
 
   const onClick = useCallback(() => openCard(occ), [occ]);
   const keyListener = listeners?.onKeyDown as ((e: KeyboardEvent<HTMLElement>) => void) | undefined;
@@ -43,6 +47,8 @@ export const CalendarCard = memo(function CalendarCard({ occ, containerId, overd
       variant={compact ? 'compact' : 'calendar'}
       overdue={overdue}
       dragging={isDragging}
+      className={selected ? styles.selected : undefined}
+      data-selected={selected ? 'true' : undefined}
       style={style}
       {...attributes}
       tabIndex={tabbable ? 0 : -1}

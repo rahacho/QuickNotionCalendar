@@ -7,6 +7,8 @@ import { DUR, EASE } from '@/lib/motion';
 import { CalendarHeader } from './CalendarHeader';
 import { MonthScroller } from './MonthScroller';
 import { WeekView } from './WeekView';
+import { SelectionBar } from './SelectionBar';
+import { useCardSelection } from './useCardSelection';
 import { setActiveCell } from './roving';
 import styles from './Calendar.module.css';
 
@@ -47,6 +49,10 @@ export function CalendarView() {
     return () => root.removeEventListener('focusin', onFocusIn);
   }, []);
 
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const marqueeRef = useRef<HTMLDivElement>(null);
+  useCardSelection(bodyRef, marqueeRef);
+
   return (
     <section
       ref={rootRef}
@@ -58,7 +64,7 @@ export function CalendarView() {
       onBlur={onBlur}
     >
       <CalendarHeader mode={mode} view={view} />
-      <div className={styles.body}>
+      <div ref={bodyRef} className={styles.body}>
         <AnimatePresence initial={false}>
           <Pane key={view === 'month' ? `month-${weekStart}` : `week-${weekStart}`}>
             {view === 'month' ? (
@@ -68,6 +74,10 @@ export function CalendarView() {
             )}
           </Pane>
         </AnimatePresence>
+        <div className={styles.marqueeClip} aria-hidden="true">
+          <div ref={marqueeRef} className={styles.marquee} data-testid="marquee" hidden />
+        </div>
+        <SelectionBar />
       </div>
     </section>
   );

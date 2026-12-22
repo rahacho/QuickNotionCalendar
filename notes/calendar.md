@@ -103,3 +103,7 @@ The throwaway scripts were removed; the behaviours are covered by the Playwright
   edge; the band in between keeps edge-scrolling (no accidental unscheduling by overshoot).
 - Compact card times wrap AM/PM instead of spilling past the card (D8).
 - `DragHandleResult.setActivatorNodeRef` (additive) — where dnd-kit returns keyboard focus after a drag.
+- **Multi-select (`useCardSelection.ts`, `SelectionBar.tsx`, `ui.selection` = occurrence keys):** native capturing listeners on
+  the calendar body, so a ⌘-press never reaches dnd-kit, resize handles, peek or composer. The rectangle's start corner is pinned to
+  the day cell it was pressed on (scrolling stretches it). `batch*` actions accumulate edits per task: several occurrences of one
+  repeating task must become ONE change, or the last one wins.

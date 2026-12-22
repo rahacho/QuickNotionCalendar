@@ -39,6 +39,8 @@ drop it on a day. Swipe from the left edge, or tap ☰, for the Tasks list.
 | `m` / `w` | Month / week view |
 | `n` | Type in the Inbox |
 | `[` / `]` | Toggle the Tasks list / the Inbox |
+| `⌘`-click / `⌘`-drag (`Ctrl` on Windows) | Select several calendar tasks, then move, time, complete or delete them together |
+| `⌫` | Delete the selected tasks |
 | `⌘Z` / `Ctrl+Z` | Undo (says what it undid) |
 | `⌘⇧Z` / `Ctrl+Shift+Z` | Redo |
 | `Esc` | Close the top overlay |

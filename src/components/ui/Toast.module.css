@@ -12,6 +12,11 @@
   pointer-events: none;
 }
 
+/* Above the calendar's multi-select toolbar. */
+:global(html:has([data-testid='selection-bar'])) .stack:not(.phone) {
+  bottom: calc(76px + var(--safe-bottom));
+}
+
 .phone {
   bottom: calc(var(--sheet-collapsed-h) + 12px);
 }

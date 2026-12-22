@@ -33,6 +33,7 @@ import {
   isOverdue,
   occurrencesInRange,
   occurrencesOfTask,
+  parseOccKey,
   singleOccurrence,
   taskDate,
   taskRule,
@@ -65,7 +66,7 @@ import {
   undoEntriesAfter,
   type UndoEntry,
 } from './undo';
-import { COMPLETED_PAGE, initialSettings, useStore, type AppState, type ToastItem, type UIState } from './store';
+import { COMPLETED_PAGE, NO_SELECTION, initialSettings, useStore, type AppState, type ToastItem, type UIState } from './store';
 
 /** Neighbors in the target list after a drop. */
 export interface DropPosition {
@@ -903,6 +904,158 @@ export function moveAllOverdueToToday(): void {
   toastWithUndo(`Moved ${what}`, write(changes, true, `moved ${what}`));
 }
 
+// ---------------------------------------------------------------------------------------------
+// Batch edits (calendar multi-select). One repo.apply and ONE undo step for the whole selection; a
+// repeating task is only changed on the selected occurrences.
+// ---------------------------------------------------------------------------------------------
+
+/** The selected occurrences that are still open cards on the calendar, in calendar order. */
+export function selectedOccurrences(tasks: AppState['tasks'], keys: Iterable<string>): Occurrence[] {
+  const out: Occurrence[] = [];
+  for (const key of keys) {
+    const ref = parseOccKey(key);
+    const task = hasOwn(tasks, ref.taskId) ? tasks[ref.taskId] : undefined;
+    const occ = task ? getOccurrence(task, ref.origDate) : null;
+    if (occ && occ.key === key && occ.date !== null && !occ.done) out.push(occ);
+  }
+  return out.sort((a, b) => ((a.date ?? '') < (b.date ?? '') ? -1 : (a.date ?? '') > (b.date ?? '') ? 1 : compareInDay(a, b)));
+}
+
+function countTasks(n: number): string {
+  return `${n} ${n === 1 ? 'task' : 'tasks'}`;
+}
+
+/**
+ * Applies `edit` to every selected occurrence. Edits to several occurrences of one repeating task
+ * accumulate in one change; `edit` returns null to delete the task.
+ */
+function batch(occs: readonly Occurrence[], edit: (task: Task, occ: Occurrence) => Task | null, toast: string, label: string): void {
+  const edited = new Map<string, Task | null>();
+  for (const occ of occs) {
+    const task = edited.has(occ.taskId) ? edited.get(occ.taskId) : occ.task;
+    if (task) edited.set(occ.taskId, edit(task, occ));
+  }
+  const current = st().tasks;
+  const changes: Change[] = [...edited].map(([id, next]) => ({ prev: current[id], next: next ?? undefined }));
+  toastWithUndo(toast, write(changes, true, label));
+}
+
+function withOccurrence(task: Task, occ: Occurrence, fn: (o: OccurrenceOverride) => void): Task {
+  const od = occ.origDate as ISODate;
+  const o: OccurrenceOverride = { ...task.overrides[od] };
+  fn(o);
+  return withOverride(task, od, o);
+}
+
+/** `occ` moved to start on `date` (multi-day keeps its length). */
+function movedTo(task: Task, occ: Occurrence, date: ISODate, order: string): Task {
+  if (occ.recurring) {
+    return withOccurrence(task, occ, (o) => {
+      if (date === occ.origDate) delete o.date;
+      else o.date = date;
+      o.order = order;
+    });
+  }
+  const len = occ.multiDay && occ.endDate !== null ? diffDays(occ.endDate, occ.date as ISODate) : 0;
+  return { ...task, date, endDate: len > 0 ? addDays(date, len) : null, order };
+}
+
+/** Moves the selection onto one day (after the cards already there). */
+export function batchMoveTo(keys: Iterable<string>, date: ISODate): void {
+  if (!isValidISODate(date)) return;
+  const occs = selectedOccurrences(st().tasks, keys).filter((o) => o.date !== date);
+  let last = dayUntimedOrders(date).at(-1) ?? null;
+  const what = `${countTasks(occs.length)} to ${formatDateShort(date)}`;
+  batch(occs, (t, o) => movedTo(t, o, date, (last = keyAtEnd(last))), `Moved ${what}`, `moved ${what}`);
+}
+
+/** Shifts every selected card by the same number of days. */
+export function batchShift(keys: Iterable<string>, days: number): void {
+  if (!Number.isInteger(days) || days === 0) return;
+  const occs = selectedOccurrences(st().tasks, keys);
+  const what = countTasks(occs.length);
+  batch(occs, (t, o) => movedTo(t, o, addDays(o.date as ISODate, days), o.order), `Moved ${what}`, `moved ${what}`);
+}
+
+/** Sets (or, with null, removes) the time of every selected card. */
+export function batchSetTime(keys: Iterable<string>, time: HM | null): void {
+  if (time !== null && !isHM(time)) return;
+  const occs = selectedOccurrences(st().tasks, keys).filter((o) => o.time !== time);
+  const what = countTasks(occs.length);
+  batch(
+    occs,
+    (t, occ) =>
+      occ.recurring
+        ? withOccurrence(t, occ, (o) => {
+            if (time === (t.time ?? null)) delete o.time;
+            else o.time = time;
+          })
+        : { ...t, time },
+    time === null ? `Time removed from ${what}` : `${what} set to ${formatTime(time)}`,
+    `changed the time of ${what}`,
+  );
+}
+
+/** Unschedules the selection. Repeating occurrences can't live in the Inbox: they stay, and the toast says so. */
+export function batchToInbox(keys: Iterable<string>): void {
+  const all = selectedOccurrences(st().tasks, keys);
+  const occs = all.filter((o) => !o.recurring);
+  if (occs.length === 0) {
+    if (all.length > 0) showToast("Repeating tasks can't go to the Inbox");
+    return;
+  }
+  // Top of the Inbox, in calendar order.
+  let next = inboxOrders()[0] ?? null;
+  const orders = new Map<string, string>();
+  for (const o of [...occs].reverse()) orders.set(o.key, (next = keyAtStart(next)));
+  const what = `${countTasks(occs.length)} to the Inbox`;
+  const kept = all.length > occs.length ? '. Repeating tasks stayed' : '';
+  batch(
+    occs,
+    (t, o) => ({ ...t, date: null, endDate: null, time: null, order: orders.get(o.key) as string }),
+    `Moved ${what}${kept}`,
+    `moved ${what}`,
+  );
+}
+
+/** Completes the selection. */
+export function batchDone(keys: Iterable<string>): void {
+  const occs = selectedOccurrences(st().tasks, keys);
+  const now = Date.now();
+  const what = countTasks(occs.length);
+  batch(
+    occs,
+    (t, occ) =>
+      occ.recurring
+        ? withOccurrence(t, occ, (o) => {
+            o.done = true;
+            o.doneAt = now;
+          })
+        : { ...t, done: true, doneAt: now },
+    `${what} completed`,
+    `completed ${what}`,
+  );
+}
+
+/** Deletes the selection (for a repeating task: only the selected occurrences). */
+export function batchDelete(keys: Iterable<string>): void {
+  const occs = selectedOccurrences(st().tasks, keys);
+  const what = countTasks(occs.length);
+  batch(
+    occs,
+    (t, occ) => {
+      if (!occ.recurring) return null;
+      const next = withOccurrence(t, occ, (o) => {
+        o.skipped = true;
+      });
+      return allOccurrencesSkipped(next) ? null : next;
+    },
+    `${what} deleted`,
+    `deleted ${what}`,
+  );
+  setSelection(NO_SELECTION);
+}
+
 /** Copy of a task right below the original (not done; recurring keeps moves/skips). Undoable. */
 export function duplicateTask(taskId: string): string {
   const task = getTask(taskId);
@@ -1029,6 +1182,16 @@ export function dismissToast(id: string): void {
 // =============================================================================================
 // UI
 // =============================================================================================
+
+export function setSelection(keys: ReadonlySet<string>): void {
+  const cur = st().ui.selection;
+  if (cur === keys || (cur.size === keys.size && [...keys].every((k) => cur.has(k)))) return;
+  setUI({ selection: keys.size === 0 ? NO_SELECTION : keys });
+}
+
+export function clearSelection(): void {
+  setSelection(NO_SELECTION);
+}
 
 export function openPeek(ref: OccurrenceRef): void {
   if (!ref || typeof ref.taskId !== 'string') return;
@@ -1167,6 +1330,7 @@ export function resetSession(): void {
       peek: null,
       composer: null,
       dragging: null,
+      selection: NO_SELECTION,
       settingsOpen: false,
       drawerOpen: false,
       completedLimit: COMPLETED_PAGE,

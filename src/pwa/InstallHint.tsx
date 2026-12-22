@@ -21,6 +21,7 @@ import { useHasOpenLayers } from '@/lib/layers';
 import { DUR, EASE } from '@/lib/motion';
 import { useStore } from '@/store/store';
 import { isIOSSafari } from '@/push/support';
+import { cx } from '@/lib/cx';
 import styles from './InstallHint.module.css';
 
 const DISMISSED_KEY = 'tasks.installHint.dismissed';
@@ -55,6 +56,8 @@ export function InstallHint() {
   // The drawer (Tasks list) is in #root's stacking context, so no z-index can lift it over this card:
   // hide while it — or any other overlay layer — is open.
   const drawerOpen = useStore((s) => s.ui.drawerOpen);
+  // The sign-in screen has its logo and form up top: sit at the bottom there.
+  const signedOut = useStore((s) => s.mode === 'firebase' && s.user === null);
   const layerOpen = useHasOpenLayers();
 
   useEffect(() => {
@@ -74,7 +77,7 @@ export function InstallHint() {
   return createPortal(
     <AnimatePresence>
       {visible && (
-        <div key="install-hint" className={styles.wrap}>
+        <div key="install-hint" className={cx(styles.wrap, signedOut && styles.bottom)}>
           <motion.div
             className={styles.card}
             role="region"

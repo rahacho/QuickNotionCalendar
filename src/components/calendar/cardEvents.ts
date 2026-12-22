@@ -19,6 +19,8 @@ export function openCard(occ: Occurrence): void {
  * focus back when its peek closed (Esc), ignores a stray Backspace.
  */
 export function cardKeyDown(e: KeyboardEvent<HTMLElement>, occ: Occurrence): void {
+  // With cards selected, Backspace/Delete belongs to the whole selection (App hotkeys).
+  if ((e.key === 'Backspace' || e.key === 'Delete') && useStore.getState().ui.selection.size > 0) return;
   if (e.defaultPrevented || e.target !== e.currentTarget || getDndState().active) return;
   if (e.key === 'Enter' && !e.repeat) {
     e.preventDefault();

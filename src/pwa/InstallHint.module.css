@@ -11,6 +11,11 @@
   pointer-events: none;
 }
 
+.bottom {
+  top: auto;
+  bottom: calc(var(--safe-bottom) + 12px);
+}
+
 .card {
   pointer-events: auto;
   display: flex;

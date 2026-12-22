@@ -37,6 +37,8 @@ export interface UIState {
   /** Phone Inbox sheet. */
   sheet: 'collapsed' | 'half' | 'full';
   dragging: { occKey: string; source: DragSource; recurring: boolean } | null;
+  /** Calendar cards picked with ⌘-click / ⌘-drag (occurrence keys; Ctrl off the Mac). */
+  selection: ReadonlySet<string>;
   /** Desktop inline composer cell / phone QuickAddSheet. */
   composer: { date: ISODate } | null;
   settingsOpen: boolean;
@@ -45,6 +47,9 @@ export interface UIState {
   /** How many items the Completed group lists (grows with showMoreCompleted(); not persisted). */
   completedLimit: number;
 }
+
+/** Shared empty selection (a stable reference: clearing twice is a no-op). */
+export const NO_SELECTION: ReadonlySet<string> = new Set();
 
 /** Completed items listed before "Show more" (SPEC §4.1 default). */
 export const COMPLETED_PAGE = 50;
@@ -109,6 +114,7 @@ export function createInitialState(): AppState {
       drawerOpen: false,
       sheet: 'collapsed',
       dragging: null,
+      selection: NO_SELECTION,
       composer: null,
       settingsOpen: false,
       collapsedGroups: prefs.collapsedGroups,

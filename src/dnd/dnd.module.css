@@ -56,3 +56,19 @@
 :global(html[data-dnd-dragging] [data-dnd-draggable]) {
   pointer-events: none;
 }
+
+/* Dragging a multi-selection: how many cards travel together. */
+.count {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+}
